@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chongqing Interactive Explorer</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; display: flex; height: 100vh; overflow: hidden; background: #f0f0f0; }
+        #info-panel { width: 400px; background: white; box-shadow: 2px 0 12px rgba(0,0,0,0.1); z-index: 1000; display: flex; flex-direction: column; transition: transform 0.3s ease; border-right: 1px solid #ddd; }
+        #info-panel.hidden { transform: translateX(-100%); position: absolute; }
+        #card-content { padding: 24px; overflow-y: auto; flex: 1; }
+        .card-placeholder { display: flex; align-items: center; justify-content: center; height: 100%; color: #888; text-align: center; padding: 40px; font-size: 15px; line-height: 1.6; }
+        .card-title-zh { font-size: 22px; font-weight: 700; color: #1a1a1a; margin-bottom: 4px; }
+        .card-title-en { font-size: 16px; font-weight: 500; color: #555; margin-bottom: 16px; font-style: italic; }
+        .card-section { margin-bottom: 18px; }
+        .card-section h4 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #e67e22; margin-bottom: 6px; font-weight: 600; }
+        .card-section p { font-size: 13px; line-height: 1.65; color: #333; margin-bottom: 8px; }
+        .card-section .en-text { color: #666; font-style: italic; font-size: 12px; line-height: 1.6; }
+        .time-badge { display: block; background: #fff3e0; color: #e67e22; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; margin: 4px 0; }
+        .time-badge .en-time { display: block; font-weight: 400; font-style: italic; color: #b35c00; margin-top: 2px; }
+        .close-btn { position: absolute; top: 12px; right: 16px; background: none; border: none; font-size: 24px; cursor: pointer; color: #999; z-index: 1001; display: none; }
+        .card-img { width: 100%; height: 180px; object-fit: cover; border-radius: 8px; margin-bottom: 16px; display: block; background: #d9d9d9; }
+        .img-placeholder { width: 100%; height: 180px; background: #d9d9d9; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #888; font-size: 13px; margin-bottom: 16px; }
+        #feedback-btn { position: absolute; top: 16px; left: 416px; z-index: 1500; background: #1e1e2f; color: white; border: 2px solid #e67e22; padding: 8px 16px; border-radius: 24px; cursor: pointer; font-size: 13px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 2px; box-shadow: 0 2px 10px rgba(0,0,0,0.25); transition: all 0.2s; text-decoration: none; line-height: 1.3; }
+        #feedback-btn:hover { background: #e67e22; color: white; }
+        #feedback-btn .fb-main { display: flex; align-items: center; gap: 6px; }
+        #feedback-btn .fb-hint { font-size: 10px; font-weight: 400; color: #ccc; }
+        #feedback-btn:hover .fb-hint { color: #fff; }
+        #sidebar { width: 260px; background: #1e1e2f; color: white; display: flex; flex-direction: column; padding: 24px 16px; z-index: 1000; box-shadow: -2px 0 12px rgba(0,0,0,0.2); }
+        #sidebar h1 { font-size: 18px; margin-bottom: 8px; }
+        #sidebar .subtitle { font-size: 12px; color: #aaa; margin-bottom: 24px; }
+        .plan-btn { background: #2a2a3d; border: 2px solid transparent; color: #ddd; padding: 18px 16px; border-radius: 12px; margin-bottom: 12px; cursor: pointer; text-align: left; transition: all 0.2s; font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 12px; }
+        .plan-btn:hover { background: #35354a; }
+        .plan-btn.active { border-color: #e67e22; background: #2a2a3d; color: white; box-shadow: 0 0 15px rgba(230,126,34,0.2); }
+        .plan-btn .emoji { font-size: 22px; }
+        .plan-btn .plan-sub { display: block; font-size: 11px; color: #888; font-weight: 400; margin-top: 2px; }
+        .plan-btn.active .plan-sub { color: #e67e22; }
+        #map { flex: 1; height: 100vh; z-index: 1; }
+        @media (max-width: 768px) {
+            #sidebar { width: 72px; padding: 16px 6px; align-items: center; }
+            #sidebar h1, #sidebar .subtitle, .plan-btn span:not(.emoji) { display: none; }
+            .plan-btn { padding: 16px 8px; justify-content: center; }
+            .plan-btn .emoji { font-size: 28px; margin: 0; }
+            #info-panel { width: 100%; position: absolute; bottom: 0; top: auto; height: 70vh; transform: translateY(100%); z-index: 2000; border-radius: 20px 20px 0 0; }
+            #info-panel.visible-mobile { transform: translateY(0); }
+            .close-btn { display: block; }
+            #feedback-btn { top: 12px; left: 12px; padding: 6px 12px; font-size: 12px; }
+            #feedback-btn .fb-hint { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <a id="feedback-btn" href="mailto:longxiao.yin.biec@bashuschool.cn?subject=Chongqing%20Map%20Feedback&body=Hi%2C%20thank%20you%20so%20much%20for%20clicking%20feedback.%20Your%20feedback%20is%20very%20important%20for%20the%20development%20of%20the%20site%2C%20and%20also%20for%20me%20to%20finish%20my%20homework%20(yeah...%20this%20is%20our%20high%20school%20homework)%2C%20so%20if%20you%20could%20give%20even%20one%20word%2C%20I%27d%20be%20sooooo%20grateful!%0A%0A---%20Your%20feedback%20below%20this%20line%20---%0A%0A"    git add index.html
+    git commit -m "Add interactive map homepage"
+    git push origin main    git add index.html
+    git commit -m "Add interactive map homepage"
+    git push origin main>
+        <span class="fb-main">✉️ Feedback with Email</span>
+        <span class="fb-hint">Opens your mail app / 打开邮箱</span>
+    </a>
+
+    <div id="info-panel" class="hidden">
+        <button class="close-btn" onclick="closeCard()">×</button>
+        <div id="card-content">
+            <div class="card-placeholder">
+                <p>👈 Tap a marker on the map<br>点击地图上的标记查看详情<br><span style="font-size:12px;">Select a plan from the right first.</span></p>
+            </div>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <div id="sidebar">
+        <h1>Chongqing</h1>
+        <div class="subtitle">Interactive Route Map</div>
+        <button class="plan-btn" data-plan="food" onclick="loadPlan('food')">
+            <span class="emoji">🍜</span><span>Plan 1: Amazing Foods <span class="plan-sub">Taste Shock</span></span>
+        </button>
+        <button class="plan-btn" data-plan="hiking" onclick="loadPlan('hiking')">
+            <span class="emoji">🥾</span><span>Plan 2: Hiking & Sights <span class="plan-sub">Cliff Trail</span></span>
+        </button>
+        <button class="plan-btn" data-plan="drone" onclick="loadPlan('drone')">
+            <span class="emoji">🌃</span><span>Plan 3: The 8D City <span class="plan-sub">Drone & Night</span></span>
+        </button>
+    </div>
+
+    <script>
+        // 初始视图：整个重庆主城区
+        var map = L.map('map', { zoomControl: false }).setView([29.5630, 106.5516], 11);
+
+        L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+            subdomains: ['1', '2', '3', '4'],
+            attribution: '&copy; 高德地图',
+            maxZoom: 18
+        }).addTo(map);
+
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+        const PLANS = {
+            food: {
+                name: "Amazing Foods", color: "#e74c3c",
+                locations: [
+                    { id: "food1", lat: 29.555661, lng: 106.578223,
+                      img: "https://pic1.zhimg.com/v2-5e7b7f7e97a3c31c8852732ad7f23eb2_720w.jpg?source=172ae18b",
+                      zh: "八一路好吃街", en: "Bayi Snack Street",
+                      descZh: "八一路好吃街的前身是1986年开辟的重庆第一条名小吃街，比解放碑步行街还早十来年。在西南官话里，“好”读四声，意思是“贪吃”——所以“好吃街”直译过来就是“贪吃街”，这个名字本身就带着重庆人自嘲式的幽默。整条街聚集了超过200家档口，平均每家面积不到20平方米，但“好又来酸辣粉”和“山城小汤圆”这类老店已经连续经营了二十多年。空气中常年飘着牛油火锅的底料香，即使不打算吃火锅，鼻子也会先被勾住。**实用提醒**：酸辣粉是这里排队最长的品类，如果不想等太久，可以先去买一碗山城小汤圆（甜的、解辣）搭配着吃，这是本地人的经典组合。另外，“微辣”对重庆店家来说可能依然偏辣，不能吃辣的话说“不要辣”比“少辣”更保险。",
+                      descEn: "Bayi Snack Street was established in 1986 as Chongqing's first named snack street, over a decade before the Jiefangbei pedestrian zone. In the local dialect, 'hao' (好) is pronounced in the fourth tone and means 'greedy for food' — so 'Haochi Street' literally translates to 'Glutton Street,' a self-deprecating humor locals enjoy. The street packs over 200 stalls into a narrow lane, most under 20 square meters, yet iconic shops like 'Hao You Lai Hot & Sour Noodles' and 'Shancheng Tangyuan' have operated for over 20 years. The air carries a permanent beef-tallow hotpot aroma. **Tip**: The hot & sour noodle queue is the longest; pair it with a bowl of sweet Shancheng Tangyuan (rice balls) to cool your mouth — that's the local combo. 'Mild spicy' here still packs heat; say 'bu yao la' (no chili) if you're sensitive.",
+                      howZh: "轨道交通2号线【临江门站】或1号线【较场口站】步行约5分钟。",
+                      howEn: "Metro Line 2 to Linjiangmen or Line 1 to Jiaochangkou, walk ~5 min.",
+                      time: null },
+                    { id: "food2", lat: 29.576440, lng: 106.533835,
+                      img: "https://tse2.mm.bing.net/th/id/OIP.-8siLYAIPDvdNIqE92cNsAHaE8?r=0&rs=1&pid=ImgDetMain&o=7&rm=3",
+                      zh: "观音桥小吃街", en: "Guanyinqiao Snack Area",
+                      descZh: "观音桥好吃街是室内空间，夏天不晒、雨天不耽误吃，这在重庆的酷暑和雨季里是个很实际的优势。小吃密度极高，价格比景区亲民，适合“每样买一份分着吃”的扫街策略。必吃的几样：**丁家坡洋芋**（土豆泥或锅巴洋芋拌辣椒、折耳根、酸萝卜）、**手撕烤兔**（现撕现拌，干香下酒）、**降龙爪爪**（卤鸡爪软糯脱骨）、**山城小汤圆或冰汤圆**（解辣神器）。**实用提醒**：周末晚上19:00到21:00是人流最高峰，能早到就早到。另外，重庆小吃普遍偏辣，建议随身备好冰粉或凉虾，辣到的时候比水管用。",
+                      descEn: "Guanyinqiao Snack Street is indoors — a practical advantage in Chongqing's scorching summers and rainy season. Stall density is high and prices are friendlier than tourist areas, making it ideal for a 'buy one of each and share' strategy. Must-tries: **Dingjiapo potato** (mashed or crispy potato with chili, fish mint, pickled radish), **hand-torn roast rabbit** (shredded and tossed to order), **Dragon Claw chicken feet** (braised until falling off the bone), and **Shancheng Tangyuan or ice tangyuan** for chili relief. **Tip**: Weekends 19:00–21:00 are peak hours; arrive early. Keep an ice jelly (bingfen) handy — it works better than water when the chili hits.",
+                      howZh: "轨道交通3号线【观音桥站】步行约3分钟。",
+                      howEn: "Metro Line 3 to Guanyinqiao, walk ~3 min.",
+                      time: null },
+                    { id: "food3", lat: 29.491167, lng: 106.588195,
+                      img: "https://img2.autoimg.cn/travelplat/g6/M08/43/FE/750x0_1_autohomecar__wKgHzVjZ_sOAY2y6AAdRu2LEi0k395.jpg",
+                      zh: "南山枇杷园火锅", en: "Pipayuan Hotpot, Nanshan",
+                      descZh: "枇杷园不是一家普通火锅店——它占了一整座山，50亩地，近700张餐桌，500名员工，2022年拿到了吉尼斯世界纪录“世界最大火锅店”的认证。2014年央视《舌尖上的中国》曾来此拍摄，2025年又作为春晚重庆分会场的元素亮相。整面山坡被梯田式的餐桌和灯光覆盖，傍晚去的话，你会在日落中看着整座山逐渐亮起来。**实用提醒**：Google Maps在这里定位不准，用高德或直接让出租车司机导航“枇杷园火锅”。建议17:30前到达，既能占到视野好的位置，又能同时看到日落和夜景。营业时间到次日凌晨1点，不用赶时间。",
+                      descEn: "Pipayuan isn't a restaurant — it's an entire mountain. 50 acres, nearly 700 tables, 500 staff, and a 2022 Guinness World Record for 'World's Largest Hotpot Restaurant'. CCTV's *A Bite of China* filmed here in 2014, and it featured in the 2025 Spring Festival Gala's Chongqing segment. The hillside is terraced with tables and lights; arriving at dusk means watching the whole mountain illuminate as the sun sets. **Tip**: Google Maps is unreliable here — use Amap or tell your taxi driver 'Pipayuan Huoguo.' Arrive before 17:30 for a view seat and both sunset and night views. Open until 1 AM, so no rush.",
+                      howZh: "建议打车（解放碑出发约25分钟）。公交需换乘，对外国游客较复杂。",
+                      howEn: "Take a taxi (~25 min from Jiefangbei). Public transport requires transfers.",
+                      time: "营业 09:00–次日01:00（建议17:30前到达）| Hours 09:00–01:00 (arrive before 17:30)" },
+                    { id: "food4", lat: 29.581184, lng: 106.449705,
+                      img: "https://tse3.mm.bing.net/th/id/OIP.6MBT77AHCco7K8KkM3okvgHaE8?r=0&rs=1&pid=ImgDetMain&o=7&rm=3",
+                      zh: "磁器口古镇", en: "Ciqikou Ancient Town",
+                      descZh: "磁器口始建于宋代，是嘉陵江畔重要的水陆码头，曾经“白日里千人拱手，入夜后万盏明灯”，被称作“小重庆”。清朝初年因盛产青花瓷并转运瓷器而得名“磁器口”。古镇保留了一条千年石板路和明清风格的街巷，街上至今立着一块刻有“小重庆”的石碑，是民国时期林森所题。**实用提醒**：主街周末极其拥挤，想拍安静的照片可以拐进侧巷。磁器口“三宝”是毛血旺、千张皮、椒盐花生，陈麻花门口永远排长队。如果时间紧，主街走到宝轮寺就可以折返，再往深处走景色差异不大。",
+                      descEn: "Ciqikou dates to the Song Dynasty as a vital river port on the Jialing, once described as 'a thousand people bowing by day, ten thousand lamps by night' and nicknamed 'Little Chongqing'. It got its name in the early Qing when blue-and-white porcelain was produced and shipped from here. A 1,000-year-old stone-slab street and Ming-Qing shophouses survive, along with a stone tablet inscribed 'Little Chongqing' by a Republican-era official. **Tip**: The main lane is packed on weekends; slip into side alleys for quieter photos. The 'Three Treasures' are mao xue wang (blood curd), qian zhang pi (tofu skin), and pepper-salt peanuts. Chen's fried dough twists always have a queue. If short on time, walk to Baolun Temple and turn back — the scenery doesn't change much beyond that.",
+                      howZh: "轨道交通1号线【磁器口站】步行约5分钟。",
+                      howEn: "Metro Line 1 to Ciqikou, walk ~5 min.",
+                      time: "商铺通常 09:00–21:00 | Shops usually 09:00–21:00" }
+                ]
+            },
+            hiking: {
+                name: "Hiking & Sights", color: "#27ae60",
+                locations: [
+                    { id: "hike1", lat: 29.542344, lng: 106.519881,
+                      img: "https://bkimg.cdn.bcebos.com/smart/fc1f4134970a304e251fc4359d9eb086c9177e3ef6fc-bkimg-process,v_1,rw_448,rh_252,maxl_896?x-bce-process=image/format,f_auto",
+                      zh: "大坪站 5 号口 → 半山崖线入口", en: "Daping Stn Exit 5 → Cliff Trail Entrance",
+                      descZh: "半山崖线主线全长约9.1公里，串联30余处文化点位，是重庆“山城步道”体系中最精华的一段。从大坪站5号口出来，步行可达红墙打卡点，全程以缓下坡和台阶为主，对新手友好。**实用提醒**：务必穿防滑运动鞋，部分石阶在雨后较滑。沿途每50到100米有休息点，但小卖部很少，出发前带够水。如果只走精华段（大坪到鹅岭），大约1.5到2.5小时可以完成。",
+                      descEn: "The Half-Mountain Cliff Trail runs about 9.1 km, linking over 30 cultural sites — the finest section of Chongqing's 'mountain city trail' network. From Daping Exit 5, the Red Wall is a short walk away. The route is mostly gentle downhill and steps, beginner-friendly. **Tip**: Wear grippy sneakers; stone steps get slippery after rain. Rest points appear every 50–100 m, but shops are scarce — carry water. The essence section (Daping to Eling) takes 1.5–2.5 hours.",
+                      howZh: "轨道交通1/2号线【大坪站】5号出口。",
+                      howEn: "Metro Line 1/2 to Daping, Exit 5.",
+                      time: "建议白天前往 | Go during daylight" },
+                    // 坐标已拉开，避免与悬空栈道重叠
+                    { id: "hike2", lat: 29.550104, lng: 106.563700,
+                      img: "https://n.sinaimg.cn/sinakd20111/192/w1024h768/20220415/1611-3e63ed34b83521343a1e3f3a8911ba5d.jpg",
+                      zh: "红墙步道", en: "Red Wall Walk",
+                      descZh: "这段红墙是半山崖线上最出片的点位之一，故宫同款的正红色配青石地面，晴天下午的光影效果最佳。墙面沿山势蜿蜒，拍人像时可以利用墙面的曲线做引导线。**实用提醒**：周末下午拍照的人较多，想拍空镜的话尽量上午去。红墙段不长，不要在这里花太多时间，后面悬空栈道的视野更开阔。",
+                      descEn: "The Red Wall is one of the trail's most photogenic spots — Forbidden City-style crimson against grey stone paving, best in afternoon light on a sunny day. The wall curves with the hillside, giving natural leading lines for portraits. **Tip**: Weekday afternoons are quieter. Don't linger too long; the Cliffside Boardwalk ahead has wider views.",
+                      howZh: "从大坪站5号口进入步道后步行约10分钟。",
+                      howEn: "Walk ~10 min from Daping Exit 5 trail entrance.",
+                      time: null },
+                    { id: "hike3", lat: 29.550089, lng: 106.570000,
+                      img: "https://pic2.zhimg.com/v2-9a8150f8dd853496721057d33dbf9931_1440w.jpg",
+                      zh: "悬空栈道", en: "Cliffside Boardwalk",
+                      descZh: "悬空栈道建在崖壁外侧，脚下就是嘉陵江和穿行的轻轨2号线。这个机位能同时框进轻轨、江桥和摩天楼，是理解重庆“8D”城市纵深感的直观教材。栈道本身不长，但视野的层次感在整个半山崖线里数一数二。**实用提醒**：栈道较窄，拍照时注意不要堵住通道。恐高的话靠内侧走，外侧栏杆高度足够安全，但视觉冲击确实不小。",
+                      descEn: "The boardwalk juts out from the cliff face, with the Jialing River and the monorail Line 2 directly below. This single frame captures monorail, bridge, and skyscrapers together — a visual lesson in Chongqing's '8D' verticality. The walkway is short but the layered view is among the best on the trail. **Tip**: It's narrow; don't block the path for photos. If wary of heights, keep to the inner side — the railing is safe, but the visual drop is real.",
+                      howZh: "沿步道从红墙继续前行，位于佛图关段。",
+                      howEn: "Continue from Red Wall, Fotuguan section.",
+                      time: null },
+                    { id: "hike4", lat: 29.546732, lng: 106.521867,
+                      img: "https://tse1.mm.bing.net/th/id/OIP.bV1DnL6c89dTd5VSQykwTwHaE8?r=0&rs=1&pid=ImgDetMain&o=7&rm=3",
+                      zh: "“开往春天的列车”观景台", en: "'Train to Spring' Viewpoint",
+                      descZh: "佛图关公园是巴渝十二景“佛图夜雨”的所在地，也是“开往春天的列车”的取景地。每年**2月底到3月中旬**，美人梅沿轨道两侧盛放，轻轨2号线穿行花海的画面就是在这里拍的。**花季只有约10到15天**，错过就要等一年。非花季来也有价值：轻轨穿行山林本身的电影感已经足够。**实用提醒**：最佳拍摄时段是9:00前（人少光柔）和17:00后（夕阳氛围），避开正午人流。佛图关公园免费，全天开放，但部分区域夜间照明有限。",
+                      descEn: "Fotuguan Park is the site of one of the 'Twelve Views of Bayu' and the filming location for the viral 'Train to Spring'. From **late February to mid-March**, pink plum blossoms line the tracks and Line 2 cuts through the flower corridor. **The bloom window is only about 10–15 days** — miss it and wait a year. Off-season still delivers cinematic monorail-through-forest shots. **Tip**: Best light before 9:00 (fewer people, soft light) and after 17:00 (golden hour); avoid midday crowds. The park is free and open all day, though some areas are dimly lit at night.",
+                      howZh: "佛图关公园内，沿步道有指示牌。也可乘2号线至佛图关站B口，步行5分钟直达观景台。",
+                      howEn: "Inside Fotuguan Park, follow signs. Or Metro Line 2 to Fotuguan Exit B, walk 5 min.",
+                      time: "花季：2月下旬–3月中旬（约10–15天）| Bloom: Late Feb–Mid Mar (~10–15 days)" },
+                    { id: "hike5", lat: 29.549899, lng: 106.538266,
+                      img: "https://n.sinaimg.cn/sinakd2020923s/199/w1080h719/20200923/54ec-izmihnu5815231.jpg",
+                      zh: "鹅岭公园瞰胜楼", en: "Eling Park Viewing Tower",
+                      descZh: "鹅岭公园的前身是清末宣统元年（1909年）重庆商会首任会长李耀庭的私家园林“礼园”，建成之初就有“园极亭馆池台之胜”的评价。瞰胜楼是一座七层塔式建筑，旧称“两江亭”，因为站在楼上可以看到长江和嘉陵江在朝天门交汇。逐层登高，每层看到的景色都不同，是半山崖线徒步的完美收尾。**实用提醒**：公园通常06:00–22:00开放。瞰胜楼傍晚时分最美，可以同时看到日落和城市灯光亮起。出公园后就是二厂文创园，适合坐下来喝杯东西休息。",
+                      descEn: "Eling Park began as 'Li Garden,' the private estate of Li Yaoting, first chairman of the Chongqing Chamber of Commerce, built in 1909 and praised for its pavilions and ponds. The Viewing Tower is a seven-story pagoda once called 'Two Rivers Pavilion' — from the top you see the Yangtze and Jialing converge at Chaotianmen. Each floor offers a different perspective, making it a fitting end to the cliff trail. **Tip**: The park is open 06:00–22:00. The tower is best at dusk, when you get sunset and city lights in one view. Exit into Erchang Creative Park for a drink afterward.",
+                      howZh: "从佛图关沿步道步行至鹅岭公园。也可打车至公园大门。",
+                      howEn: "Walk from Fotuguan along the trail, or taxi to the park gate.",
+                      time: "公园通常 06:00–22:00 | Park usually 06:00–22:00" }
+                ]
+            },
+            drone: {
+                name: "The 8D City", color: "#8e44ad",
+                locations: [
+                    { id: "drone1", lat: 29.578216, lng: 106.586030,
+                      img: "https://images.adsttc.com/media/images/58f2/34f9/e58e/ce9e/4d00/0108/slideshow/Woods_Bagot_Chongqing_Landmark_Riverside_Park_01.jpg?1492268276",
+                      zh: "长嘉汇购物公园 (最佳观赏点)", en: "Changjiahui Riverside Park (Best View)",
+                      descZh: "无人机从南滨路弹子石广场升空，长嘉汇是被公认的“黄金标准”观赏点——正面视角，所有文字和图案都能正确无误地看到，没有任何镜像扭曲。数千架无人机在两江交汇的夜空中组合成熊猫、轻轨穿楼、榕树等3D图案，灯光倒映在江面上，背景是渝中半岛的摩天楼群。**实用提醒**：至少提前**一个半小时**到达，直接去四楼或六楼的开放式露台找能看江景的位置。表演全年每周六及节假日举行，温暖季节（5–9月）21:00开始，10–4月20:30开始，时长约15–20分钟。雨天或大风可能取消，出发前查天气。**下午4点后南滨路交通管制，打车会堵很久，务必坐地铁来。**",
+                      descEn: "Drones launch from Danzishi Square on Nanbin Road. Changjiahui is the acknowledged 'gold standard' viewpoint — a frontal angle where all text and patterns read correctly with no mirror distortion. Thousands of drones form 3D shapes (pandas, monorails, banyan trees) over the river confluence, lights reflecting on the water against the Yuzhong skyline. **Tip**: Arrive **1.5 hours early** and head to the 4th or 6th floor open terraces facing the river. Shows run every Saturday and public holidays year-round: 21:00 in warm months (May–Sep), 20:30 in cool months (Oct–Apr), lasting 15–20 min. Cancelled in rain or strong wind — check weather first. **Traffic controls start at 4 PM on Nanbin Road; take the metro, not a taxi.**",
+                      howZh: "轨道交通环线【弹子石站】步行约15分钟，或打车。**表演日务必坐地铁。**",
+                      howEn: "Metro Loop Line to Danzishi, walk ~15 min. **Take metro on show days.**",
+                      time: "每周六及节假日；5–9月 21:00 / 10–4月 20:30；约15–20分钟 | Sat & holidays; 21:00 May–Sep / 20:30 Oct–Apr; ~15–20 min" },
+                    { id: "drone2", lat: 29.569832, lng: 106.581333,
+                      img: "https://tse2.mm.bing.net/th/id/OIP._C308xIJj2I5eVMC-phH2gHaE8?r=0&rs=1&pid=ImgDetMain&o=7&rm=3",
+                      zh: "重庆大剧院 / 江北嘴江边", en: "Chongqing Grand Theatre / Jiangbeizui",
+                      descZh: "重庆大剧院由设计了央视新大楼的华东设计院与德国公司联合设计，以“孤帆远影”为主题，外形像一艘“玻璃时空船”，外立面是浅绿色有机玻璃，夜晚内透光时像一颗透明的水晶球。作为无人机观赏点，江北嘴是**侧面视角**，文字看起来会是侧向的，但**人比长嘉汇少很多**，如果你不想挤在人堆里，这里是个合理的妥协。**实用提醒**：此区域属于机场净空保护区，**严禁私人放飞无人机**，不要带自己的无人机来飞。看完表演可以沿江步行到千厮门大桥，继续拍洪崖洞对岸夜景。",
+                      descEn: "The Grand Theatre was designed by the firm behind CCTV's new headquarters and a German partner, themed 'lone sail far shadow,' resembling a 'glass time-ship' in pale green glass that glows like a crystal sphere at night. As a drone viewpoint, Jiangbeizui is a **side angle** — text reads sideways — but **far less crowded** than Changjiahui, a reasonable trade-off if you dislike crowds. **Tip**: This is an airport protection zone — **personal drones are strictly prohibited.** After the show, walk to Qiansimen Bridge for Hongyadong night views.",
+                      howZh: "轨道交通6号线【大剧院站】步行约5分钟。",
+                      howEn: "Metro Line 6 to Grand Theatre, walk ~5 min.",
+                      time: "以官方公告为准；严禁私人无人机 | Subject to official notice; no personal drones" },
+                    { id: "drone3", lat: 29.562204, lng: 106.579027,
+                      img: "https://res.klook.com/image/upload/v1747876099/admin-markdown/mucotc7evxskifobdqgp.jpg",
+                      zh: "洪崖洞 (远观)", en: "Hongyadong (View from Across River)",
+                      descZh: "洪崖洞原名洪崖门，是古重庆“九开八闭”十七道城门中的一道**闭门**，因崖高坡陡而用于军事。重庆人习惯把城门叫“洞”，所以洪崖门也叫洪崖洞，这个名字沿用了两千多年。现在的吊脚楼群依悬崖建了**13层**，被建筑界称为“中华悬崖城”，也是宫崎骏粉丝眼中的“千与千寻”现实版。**实用提醒**：不要挤进景区里面拍，最佳机位在**江对岸**——江北嘴或千厮门大桥上。洪崖洞亮灯时间：冬季约18:30，夏季约19:30，熄灯冬季22:40/夏季23:00。从11楼进、1楼出全程下坡；反过来走要爬11层楼，非常累。",
+                      descEn: "Hongyadong was originally Hongya Gate, one of the seventeen gates of old Chongqing — a **closed gate** reserved for military use due to its steep cliff. Locals called gates 'dong' (caves), so Hongya Gate became Hongyadong, a name that stuck for over two millennia. The current stilt-house complex rises **13 stories** up the cliff, dubbed 'China's Cliff City' by architects and a real-life *Spirited Away* for Ghibli fans. **Tip**: Don't shoot from inside — the best angle is **across the river** at Jiangbeizui or Qiansimen Bridge. Lights on: ~18:30 winter, ~19:30 summer; off 22:40/23:00. Enter at floor 11 and exit at floor 1 for an all-downhill route; reversing it means climbing 11 floors.",
+                      howZh: "在江北嘴或长嘉汇沿江步道远观；或从千厮门大桥上拍摄。",
+                      howEn: "View from Jiangbeizui or Changjiahui riverside; or shoot from Qiansimen Bridge.",
+                      time: "亮灯：冬季约18:30 / 夏季约19:30；熄灯：22:40 / 23:00 | Lights on: ~18:30 winter / ~19:30 summer; off 22:40/23:00" },
+                    { id: "drone4", lat: 29.564439, lng: 106.579267,
+                      img: "https://img95.699pic.com/photo/50010/1984.jpg_wh860.jpg",
+                      zh: "千厮门大桥", en: "Qiansimen Bridge",
+                      descZh: "千厮门大桥是连接洪崖洞和大剧院的天然步行动线。从桥上走，你会在江面高度同时看到两岸的灯光——一边是洪崖洞的吊脚楼灯火，另一边是江北嘴的现代天际线。**实用提醒**：桥上人行道不宽，无人机表演时人流密集，注意保管好随身物品。从桥上拍洪崖洞是**侧面视角**，和江对岸的正面全景不同，各有各的味道。走完桥全程约15分钟，不用赶。",
+                      descEn: "Qiansimen Bridge is the natural walking link between Hongyadong and the Grand Theatre. From the deck, you see both banks at river level — stilt-house lights on one side, the Jiangbeizui skyline on the other. **Tip**: The pedestrian path is narrow and crowds dense during drone shows; watch your belongings. From the bridge, Hongyadong appears in **profile** — different from the frontal panorama across the river, each with its own appeal. The full crossing takes ~15 minutes; no need to rush.",
+                      howZh: "从小什字或大剧院步行上桥。",
+                      howEn: "Walk from Xiaoshizi or Grand Theatre.",
+                      time: "全天步行 | Walkable 24h" }
+                ]
+            }
+        };
+
+        let currentMarkers = [];
+        let currentPolyline = null;
+
+        function clearMap() {
+            currentMarkers.forEach(m => map.removeLayer(m));
+            currentMarkers = [];
+            if (currentPolyline) { map.removeLayer(currentPolyline); currentPolyline = null; }
+        }
+
+        function loadPlan(planKey) {
+            document.querySelectorAll('.plan-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`.plan-btn[data-plan="${planKey}"]`).classList.add('active');
+            clearMap();
+            closeCard();
+            const plan = PLANS[planKey];
+            const latlngs = [];
+
+            plan.locations.forEach((loc, index) => {
+                latlngs.push([loc.lat, loc.lng]);
+                const markerHtml = `<div style="background:${plan.color};width:26px;height:26px;border-radius:50%;border:3px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;color:white;font-size:11px;font-weight:bold;">${index + 1}</div>`;
+                const customIcon = L.divIcon({ html: markerHtml, className: '', iconSize: [26, 26], iconAnchor: [13, 13] });
+                const marker = L.marker([loc.lat, loc.lng], { icon: customIcon }).addTo(map);
+                marker.on('click', () => showCard(loc));
+                currentMarkers.push(marker);
+            });
+
+            // 按顺序用彩色直线连接
+            if (latlngs.length > 1) {
+                currentPolyline = L.polyline(latlngs, {
+                    color: plan.color,
+                    weight: 3,
+                    opacity: 0.8,
+                    dashArray: null
+                }).addTo(map);
+            }
+
+            if (currentMarkers.length > 0) {
+                const group = new L.featureGroup(currentMarkers);
+                map.fitBounds(group.getBounds().pad(0.2));
+            }
+        }
+
+        function showCard(loc) {
+            const panel = document.getElementById('info-panel');
+            const content = document.getElementById('card-content');
+
+            let timeHtml = '';
+            if (loc.time) {
+                timeHtml = `<div class="card-section"><h4>⏰ Time / 时间</h4><div class="time-badge">${loc.time}</div></div>`;
+            }
+
+            let imgHtml = '';
+            if (loc.img && loc.img.trim() !== '') {
+                imgHtml = `<img class="card-img" src="${loc.img}" alt="${loc.en}" onerror="this.outerHTML='<div class=\\'img-placeholder\\'>📷 Image failed to load / 图片加载失败</div>'">`;
+            } else {
+                imgHtml = `<div class="img-placeholder">📷 图片占位 / Image placeholder</div>`;
+            }
+
+            content.innerHTML = `
+                ${imgHtml}
+                <div class="card-title-zh">${loc.zh}</div>
+                <div class="card-title-en">${loc.en}</div>
+                <div class="card-section">
+                    <h4>📖 About / 介绍</h4>
+                    <p>${loc.descZh}</p>
+                    <p class="en-text">${loc.descEn}</p>
+                </div>
+                <div class="card-section">
+                    <h4>🚇 How to get there / 怎么去</h4>
+                    <p>${loc.howZh}</p>
+                    <p class="en-text">${loc.howEn}</p>
+                </div>
+                ${timeHtml}
+            `;
+
+            if (window.innerWidth <= 768) {
+                panel.classList.add('visible-mobile');
+                panel.classList.remove('hidden');
+            } else {
+                panel.classList.remove('hidden');
+            }
+        }
+
+        function closeCard() {
+            const panel = document.getElementById('info-panel');
+            if (window.innerWidth <= 768) {
+                panel.classList.remove('visible-mobile');
+            } else {
+                panel.classList.add('hidden');
+            }
+        }
+
+        // 初始不加载任何 Plan，显示整个重庆
+        map.setView([29.5630, 106.5516], 11);
+    </script>
+</body>
+</html>
