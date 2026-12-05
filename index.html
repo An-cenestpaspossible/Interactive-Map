@@ -24,11 +24,13 @@
         .close-btn { position: absolute; top: 12px; right: 16px; background: none; border: none; font-size: 24px; cursor: pointer; color: #999; z-index: 1001; display: none; }
         .card-img { width: 100%; height: 180px; object-fit: cover; border-radius: 8px; margin-bottom: 16px; display: block; background: #d9d9d9; }
         .img-placeholder { width: 100%; height: 180px; background: #d9d9d9; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #888; font-size: 13px; margin-bottom: 16px; }
-        #feedback-btn { position: absolute; top: 16px; left: 416px; z-index: 1500; background: #1e1e2f; color: white; border: 2px solid #e67e22; padding: 8px 16px; border-radius: 24px; cursor: pointer; font-size: 13px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 2px; box-shadow: 0 2px 10px rgba(0,0,0,0.25); transition: all 0.2s; text-decoration: none; line-height: 1.3; }
+        #feedback-btn { position: absolute; top: 16px; left: 416px; z-index: 1500; background: #1e1e2f; color: white; border: 2px solid #e67e22; padding: 8px 16px; border-radius: 12px; cursor: pointer; font-size: 13px; font-weight: 600; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; box-shadow: 0 2px 10px rgba(0,0,0,0.25); transition: all 0.2s; text-decoration: none; line-height: 1.3; max-width: 280px; }
         #feedback-btn:hover { background: #e67e22; color: white; }
         #feedback-btn .fb-main { display: flex; align-items: center; gap: 6px; }
         #feedback-btn .fb-hint { font-size: 10px; font-weight: 400; color: #ccc; }
         #feedback-btn:hover .fb-hint { color: #fff; }
+        #feedback-btn .fb-email { font-size: 10px; font-weight: 400; color: #e67e22; word-break: break-all; margin-top: 2px; }
+        #feedback-btn:hover .fb-email { color: #fff; }
         #sidebar { width: 260px; background: #1e1e2f; color: white; display: flex; flex-direction: column; padding: 24px 16px; z-index: 1000; box-shadow: -2px 0 12px rgba(0,0,0,0.2); }
         #sidebar h1 { font-size: 18px; margin-bottom: 8px; }
         #sidebar .subtitle { font-size: 12px; color: #aaa; margin-bottom: 24px; }
@@ -47,16 +49,19 @@
             #info-panel { width: 100%; position: absolute; bottom: 0; top: auto; height: 70vh; transform: translateY(100%); z-index: 2000; border-radius: 20px 20px 0 0; }
             #info-panel.visible-mobile { transform: translateY(0); }
             .close-btn { display: block; }
-            #feedback-btn { top: 12px; left: 12px; padding: 6px 12px; font-size: 12px; }
+            #feedback-btn { top: 12px; left: 12px; padding: 6px 10px; font-size: 12px; max-width: 200px; }
             #feedback-btn .fb-hint { display: none; }
+            #feedback-btn .fb-email { font-size: 9px; }
         }
     </style>
 </head>
 <body>
 
-    <a id="feedback-btn" href="mailto:longxiao.yin.biec@bashuschool.cn?subject=Chongqing%20Map%20Feedback&body=Hi%2C%20thank%20you%20so%20much%20for%20clicking%20feedback.%20Your%20feedback%20is%20very%20important%20for%20the%20development%20of%20the%20site%2C%20and%20also%20for%20me%20to%20finish%20my%20homework%20(yeah...%20this%20is%20our%20high%20school%20homework)%2C%20so%20if%20you%20could%20give%20even%20one%20word%2C%20I%27d%20be%20sooooo%20grateful!%0A%0A---%20Your%20feedback%20below%20this%20line%20---%0A%0A">
+    <!-- href 由页面底部 JS 根据设备动态设置：手机纯地址，电脑带主题 -->
+    <a id="feedback-btn" href="mailto:angelay0815@gmail.com">
         <span class="fb-main">✉️ Feedback with Email</span>
         <span class="fb-hint">Opens your mail app / 打开邮箱</span>
+        <span class="fb-email">angelay0815@gmail.com</span>
     </a>
 
     <div id="info-panel" class="hidden">
@@ -85,7 +90,17 @@
     </div>
 
     <script>
-        // 初始视图：整个重庆主城区
+        // 根据设备设置 mailto：手机只用纯地址，避免 QQ 邮箱等客户端解析subject失败
+        (function setFeedbackHref() {
+            var btn = document.getElementById('feedback-btn');
+            var isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth <= 768;
+            if (isMobile) {
+                btn.href = 'mailto:angelay0815@gmail.com';
+            } else {
+                btn.href = 'mailto:angelay0815@gmail.com?subject=Chongqing%20Map%20Feedback&body=Hi%2C%20thank%20you%20so%20much%20for%20clicking%20feedback.%20Your%20feedback%20is%20very%20important%20for%20the%20development%20of%20the%20site%2C%20and%20also%20for%20me%20to%20finish%20my%20homework%20(yeah...%20this%20is%20our%20high%20school%20homework)%2C%20so%20if%20you%20could%20give%20even%20one%20word%2C%20I%27d%20be%20sooooo%20grateful!%0A%0A---%20Your%20feedback%20below%20this%20line%20---%0A%0A';
+            }
+        })();
+
         var map = L.map('map', { zoomControl: false }).setView([29.5630, 106.5516], 11);
 
         L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
@@ -145,7 +160,6 @@
                       howZh: "轨道交通1/2号线【大坪站】5号出口。",
                       howEn: "Metro Line 1/2 to Daping, Exit 5.",
                       time: "建议白天前往 | Go during daylight" },
-                    // 坐标已拉开，避免与悬空栈道重叠
                     { id: "hike2", lat: 29.550104, lng: 106.563700,
                       img: "https://n.sinaimg.cn/sinakd20111/192/w1024h768/20220415/1611-3e63ed34b83521343a1e3f3a8911ba5d.jpg",
                       zh: "红墙步道", en: "Red Wall Walk",
@@ -245,7 +259,6 @@
                 currentMarkers.push(marker);
             });
 
-            // 按顺序用彩色直线连接
             if (latlngs.length > 1) {
                 currentPolyline = L.polyline(latlngs, {
                     color: plan.color,
@@ -311,7 +324,6 @@
             }
         }
 
-        // 初始不加载任何 Plan，显示整个重庆
         map.setView([29.5630, 106.5516], 11);
     </script>
 </body>
